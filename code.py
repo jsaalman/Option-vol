@@ -402,7 +402,7 @@ if len(plot_df) >= 3:
             colorscale="Cividis",
             opacity=0.72,
             showscale=True,
-            colorbar=dict(title="log(1+Vol)", x=1.14, len=0.45, y=0.25),
+            colorbar=dict(title="Trading Volume", x=1.14, len=0.45, y=0.25),
             customdata=vol_matrix,
             hovertemplate=(
                 "Moneyness: %{x:.3f}<br>"
