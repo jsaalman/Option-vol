@@ -32,6 +32,6 @@ end_date = st.text_input("End Date (YYYY-MM-DD):", value="2026-12-01")
 
 symbol = st.text_input("Select Ticker: ")
 
-call_df = fetch_eod(symbol=symbol, start_date, end_date, call)
+call_df = fetch_eod(symbol, start_date, end_date, "call")
 
 st.dataframe(call_df)
