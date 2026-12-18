@@ -462,32 +462,32 @@ def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> g
 
 
 if len(cob_dates) > 0:
-    ctrl1, ctrl2, ctrl3 = st.columns([1, 2, 1])
-    start_anim = ctrl1.button("▶ Start Animation")
-    selected_date = ctrl2.selectbox("COB_DATE", cob_dates, index=0)
-    step_delay = ctrl3.slider("Seconds / frame", min_value=0.2, max_value=2.0, value=0.7, step=0.1)
+    # ctrl1, ctrl2, ctrl3 = st.columns([1, 2, 1])
+    # start_anim = ctrl1.button("▶ Start Animation")
+    # selected_date = ctrl2.selectbox("COB_DATE", cob_dates, index=0)
+    # step_delay = ctrl3.slider("Seconds / frame", min_value=0.2, max_value=2.0, value=0.7, step=0.1)
+    selected_date = st.selectbox("COB_DATE", cob_dates, index=0)
 
     chart_slot = st.empty()
     #table_slot = st.empty()
 
-    if start_anim and len(cob_dates) > 1:
-        for d in cob_dates:
-            day_df = surface_base_df[surface_base_df["COB_DATE"] == d]
-            if len(day_df) >= 3:
-                fig = build_iv_volume_figure(day_df, d)
-                chart_slot.plotly_chart(fig, use_container_width=True, key=f"anim_{d}")
-                #table_slot.dataframe(day_df)
-            time.sleep(step_delay)
+    # if start_anim and len(cob_dates) > 1:
+    #     for d in cob_dates:
+    #         day_df = surface_base_df[surface_base_df["COB_DATE"] == d]
+    #         if len(day_df) >= 3:
+    #             fig = build_iv_volume_figure(day_df, d)
+    #             chart_slot.plotly_chart(fig, use_container_width=True, key=f"anim_{d}")
+    #             #table_slot.dataframe(day_df)
+    #         time.sleep(step_delay)
+    # else:
+    day_df = surface_base_df[surface_base_df["COB_DATE"] == selected_date]
+    if len(day_df) >= 3:
+        fig = build_iv_volume_figure(day_df, selected_date)
+        chart_slot.plotly_chart(fig, use_container_width=True, key=f"static_{selected_date}")
+        #table_slot.dataframe(day_df)
     else:
-        day_df = surface_base_df[surface_base_df["COB_DATE"] == selected_date]
-        if len(day_df) >= 3:
-            fig = build_iv_volume_figure(day_df, selected_date)
-            chart_slot.plotly_chart(fig, use_container_width=True, key=f"static_{selected_date}")
-            #table_slot.dataframe(day_df)
-        else:
-            st.info("Need at least 3 valid points for this COB_DATE.")
-else:
-    st.info("No valid rows available to animate.")
+        st.info("Need at least 3 valid points for this COB_DATE.")
+
 
 
 st.subheader("Underlying data for chart:")
