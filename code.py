@@ -325,7 +325,6 @@ final_df = valid_calls[
 st.dataframe(final_df)
 
 import matplotlib.pyplot as plt
-
 import plotly.graph_objects as go
 
 plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"]).copy()
@@ -358,7 +357,7 @@ if len(plot_df) >= 3:
     x_vals = grid.columns.to_numpy(dtype="float64")
     y_vals = grid.index.to_numpy(dtype="float64")
 
-    # 3. Render interactive 3D surface
+    # 3. Render interactive 3D surface (rotated 90° right from (1.6, -1.6))
     fig = go.Figure(
         data=[
             go.Surface(
@@ -386,12 +385,24 @@ if len(plot_df) >= 3:
             yaxis_title="DTE",
             zaxis_title="IV",
             yaxis=dict(autorange="reversed"),
-            camera=dict(eye=dict(x=1.6, y=-1.6, z=0.9)),
+            camera=dict(eye=dict(x=-1.6, y=-1.6, z=0.9)),
         ),
         height=650,
         margin=dict(l=0, r=0, b=0, t=40),
     )
 
     st.plotly_chart(fig, use_container_width=True)
+
+    # 4. Volume chart directly underneath
+    if "volume" in final_df.columns:
+        vol_by_dte = (
+            final_df.groupby("DTE", as_index=False)["volume"]
+            .sum()
+            .sort_values("DTE")
+            .set_index("DTE")
+        )
+        st.subheader("Option Volume by DTE")
+        st.bar_chart(vol_by_dte, height=220, use_container_width=True)
 else:
     st.info("Need at least 3 valid points to plot the 3D IV surface.")
+
