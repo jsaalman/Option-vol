@@ -3,37 +3,32 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 
-st.title("yfinance test")
-st.write("yfinance version:", yf.__version__)
 
-symbol = st.text_input("Ticker", "AAPL").upper()
+def fetch_with_retry(fn, tries=4, base_delay=1.5):
+    last_err = None
+    for i in range(tries):
+        try:
+            result = fn()
+            if result is not None and len(result) > 0:
+                return result
+            last_err = RuntimeError("empty result")
+        except Exception as e:
+            last_err = e
+        time.sleep(base_delay * (2 ** i))
+    raise last_err
 
-if st.button("Run test"):
+@st.cache_data(ttl=900, show_spinner=False)  # longer TTL = fewer Yahoo hits
+def get_complete_options_chain(symbol, max_expirations=8):
     t = yf.Ticker(symbol)
+    exps = fetch_with_retry(lambda: t.options)[:max_expirations]
 
-    # 1. Price history
-    try:
-        hist = t.history(period="5d")
-        if hist.empty:
-            st.error("Price history: empty")
-        else:
-            st.success(f"Price history OK. Last close: {hist['Close'].iloc[-1]:.2f}")
-    except Exception as e:
-        st.error(f"Price history failed: {e!r}")
+    calls, puts = [], []
+    for exp in exps:
+        chain = fetch_with_retry(lambda: t.option_chain(exp).calls)  # validates non-empty
+        ch = t.option_chain(exp)
+        c = ch.calls.copy(); c.insert(0, "expiration", exp)
+        p = ch.puts.copy();  p.insert(0, "expiration", exp)
+        calls.append(c); puts.append(p)
+        time.sleep(0.3)  # small gap between requests
 
-    # 2. Expirations
-    try:
-        exps = t.options
-        if not exps:
-            st.error("Expirations: empty (Yahoo likely blocking this host)")
-        else:
-            st.success(f"Expirations OK: {len(exps)} found. First 3: {exps[:3]}")
-
-            # 3. One chain
-            chain = t.option_chain(exps[0])
-            st.success(f"Chain OK: {len(chain.calls)} calls, {len(chain.puts)} puts")
-            st.dataframe(chain.calls.head())
-    except Exception as e:
-        st.error(f"Options failed: {e!r}")
-client = get_client()
-
+    return pd.concat(calls, ignore_index=True), pd.concat(puts, ignore_index=True)
