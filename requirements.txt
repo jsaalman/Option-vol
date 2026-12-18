@@ -6,3 +6,4 @@ scipy
 plotly
 thetadata
 python-dotenv
+matplotlib
