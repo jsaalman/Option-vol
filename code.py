@@ -248,7 +248,7 @@ end_str = end_date.isoformat() if hasattr(end_date, "isoformat") else str(end_da
 
 try:
     rates_df = fetch_fred_curve(start_str, end_str, interpolate_missing=True)
-    st.dataframe(rates_df)
+    #st.dataframe(rates_df)
 except requests.RequestException as exc:
     st.warning(f"Could not fetch Treasury curve from FRED; using fallback rate. ({exc})")
     rates_df = pd.DataFrame(columns=LONG_RATE_COLUMNS)
