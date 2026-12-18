@@ -10,6 +10,9 @@ from io import StringIO
 import numpy as np
 import requests
 
+st.title("Call Options Implied Volatility Graph: ")
+st.subheader("Input ticker and date range to see Implied Volatility across Moneyness and DTE for a given day.")
+
 def get_client():
     return ThetaClient(
         email=st.secrets["THETADATA_EMAIL"],
