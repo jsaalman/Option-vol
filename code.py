@@ -318,7 +318,7 @@ final_df = valid_calls[
     (valid_calls["iv"].notna())
     & (valid_calls["DTE"] > 7)
     & (valid_calls["DTE"] <= 365)
-    & (valid_calls["Moneyness"] <= 2)
+    & (valid_calls["Moneyness"] <= 1.5)
     & (valid_calls["COB_DATE"] == date(2026, 12, 9))
 ].copy()
 
