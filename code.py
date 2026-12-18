@@ -468,7 +468,7 @@ if len(cob_dates) > 0:
     step_delay = ctrl3.slider("Seconds / frame", min_value=0.2, max_value=2.0, value=0.7, step=0.1)
 
     chart_slot = st.empty()
-    table_slot = st.empty()
+    #table_slot = st.empty()
 
     if start_anim and len(cob_dates) > 1:
         for d in cob_dates:
@@ -476,14 +476,14 @@ if len(cob_dates) > 0:
             if len(day_df) >= 3:
                 fig = build_iv_volume_figure(day_df, d)
                 chart_slot.plotly_chart(fig, use_container_width=True, key=f"anim_{d}")
-                table_slot.dataframe(day_df)
+                #table_slot.dataframe(day_df)
             time.sleep(step_delay)
     else:
         day_df = surface_base_df[surface_base_df["COB_DATE"] == selected_date]
         if len(day_df) >= 3:
             fig = build_iv_volume_figure(day_df, selected_date)
             chart_slot.plotly_chart(fig, use_container_width=True, key=f"static_{selected_date}")
-            table_slot.dataframe(day_df)
+            #table_slot.dataframe(day_df)
         else:
             st.info("Need at least 3 valid points for this COB_DATE.")
 else:
