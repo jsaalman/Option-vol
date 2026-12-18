@@ -57,7 +57,11 @@ call_df['Underlying_Close'] = call_df['COB_DATE'].map(price_lookup)
 
 call_df['Moneyness'] = call_df['Underlying_Close'] / call_df['strike']
 
-call_df['DTE'] = call_df['expiration'] - call_df['COB_DATE']
+call_df['DTE'] = (
+    pd.to_datetime(call_df['expiration']).dt.normalize()
+    - pd.to_datetime(call_df['COB_DATE']).dt.normalize()
+).dt.days
+
 
 st.dataframe(call_df)
 
