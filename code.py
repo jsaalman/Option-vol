@@ -142,21 +142,30 @@ BASE_URL = "http://127.0.0.1:25503/v3"
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_rates_eod(start_date: str, end_date: str, format: str = "json") -> pd.DataFrame:
-    resp = requests.get(
-        f"{BASE_URL}/interest_rate/history/eod",
-        params={"start_date": start_date, "end_date": end_date, "format": format},
-        timeout=30,
-    )
+def fetch_fred_rate_eod(start_date: str, end_date: str, series: str = "DGS3MO") -> pd.DataFrame:
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
+    resp = requests.get(url, timeout=30)
     resp.raise_for_status()
-    payload = resp.json()
-    return pd.DataFrame(payload)
+
+    from io import StringIO
+    df = pd.read_csv(StringIO(resp.text))
+    date_col = df.columns[0]
+    df["date"] = pd.to_datetime(df[date_col], errors="coerce")
+    df[series] = pd.to_numeric(df[series], errors="coerce")
+    mask = (df["date"] >= pd.to_datetime(start_date)) & (df["date"] <= pd.to_datetime(end_date))
+    return df.loc[mask, ["date", series]].dropna()
+
 
 start_str = start_date.isoformat() if hasattr(start_date, "isoformat") else str(start_date)
 end_str = end_date.isoformat() if hasattr(end_date, "isoformat") else str(end_date)
 
-rates_df = fetch_rates_eod(start_str, end_str)
-st.dataframe(rates_df)
+try:
+    rates_df = fetch_fred_rate_eod(start_str, end_str, series="DGS3MO")
+    st.dataframe(rates_df)
+except requests.RequestException as exc:
+    st.warning(f"Could not fetch rates; falling back to constant r. ({exc})")
+    rates_df = pd.DataFrame()
+
 
 
 #for row in valid_calls[['Underlying_Close','strike',
