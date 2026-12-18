@@ -57,6 +57,8 @@ call_df['Underlying_Close'] = call_df['COB_DATE'].map(price_lookup)
 
 call_df['Moneyness'] = call_df['Underlying_Close'] / call_df['strike']
 
+call_df['DTE'] = call_df['expiration'] - call_df['COB_DATE']
+
 st.dataframe(call_df)
 
 st.dataframe(price_df)
@@ -118,3 +120,4 @@ def BI_IV(spot, strike, r, T, Vol, c_market):
 result = BI_IV(351.5, 80, 0.0428, 10/365, 1.8, 277)
 
 st.write(result)
+
