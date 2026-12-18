@@ -254,7 +254,7 @@ except requests.RequestException as exc:
     rates_df = pd.DataFrame(columns=LONG_RATE_COLUMNS)
 
 
-
+st.dataframe(rates_df)
 
 
 #for row in valid_calls[['Underlying_Close','strike',
