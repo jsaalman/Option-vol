@@ -3,6 +3,7 @@ from datetime import date, timedelta
 
 import pandas as pd
 import streamlit as st
+import math
 import yfinance as yf
 from thetadata import ThetaClient
 
@@ -60,4 +61,59 @@ st.dataframe(call_df)
 
 st.dataframe(price_df)
 
+def cumdist(num):
+    return 0.5 * (1 + math.erf(num / math.sqrt(2)))
 
+def normal_pdf(x, mu=0.0, sigma = 1.0):
+    return (1/ (sigma * math.sqrt(2 * math.pi))) * math.exp(-0.5 * (( x - mu) / sigma) ** 2
+
+
+def C_blackscholes(spot, strike, r, T, Vol):
+    d1 = (math.log(spot/strike) + (r+(Vol**2)/2)*T) / (Vol*(T**0.5))
+    d2 = d1 - (Vol*(T**0.5))
+    C = spot*cumdist(d1) - (strike*math.exp(-r*T) * cumdist(d2))
+
+def BI_IV(spot, strike, r, T, Vol, C_market):
+    iv = Vol
+
+    high = max(Vol, 5)
+    low = 0.000001
+
+    minimum_price = max(spot - strike*math.exp(-r*T), 0)
+
+    if not (minimum_price < c_market < spot):
+        raise ValueError("Market price is outside valid Black-Scholes bounds")
+
+    while C_blackscholes(spot, strike, r, T, high) < c_market:
+        high *=2
+
+    if high > 100:
+        raise ValueError("Couldn't find upper bound")
+
+    for i in range(1000):
+        iv = (high+low)/2
+
+        price = C_blackscholes(spot, strike, r, T, iv)
+
+        error = price - c_market
+
+        if abs(error) < 0.000001:
+            return iv
+
+        if error > 0:
+            high = iv
+        else:
+            low = iv
+
+        new_iv = iv
+
+        if new_iv <= 0:
+            raise ValueError("IV became negative")
+
+        iv = new_iv
+        
+    raise ValueError("Couldn't find upper bound")
+
+result = BI_IV(351.5, 80, 0.0428, 10/365, 1.8, 277)
+
+st.write(result)
