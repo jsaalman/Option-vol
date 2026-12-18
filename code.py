@@ -141,30 +141,70 @@ import streamlit as st
 BASE_URL = "http://127.0.0.1:25503/v3"
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def fetch_fred_rate_eod(start_date: str, end_date: str, series: str = "DGS3MO") -> pd.DataFrame:
-    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series}"
-    resp = requests.get(url, timeout=30)
-    resp.raise_for_status()
+from io import StringIO
+import pandas as pd
+import requests
+import streamlit as st
 
-    from io import StringIO
-    df = pd.read_csv(StringIO(resp.text))
-    date_col = df.columns[0]
-    df["date"] = pd.to_datetime(df[date_col], errors="coerce")
-    df[series] = pd.to_numeric(df[series], errors="coerce")
-    mask = (df["date"] >= pd.to_datetime(start_date)) & (df["date"] <= pd.to_datetime(end_date))
-    return df.loc[mask, ["date", series]].dropna()
+TENOR_SERIES = {
+    "1m": "DGS1MO",
+    "3m": "DGS3MO",
+    "6m": "DGS6MO",
+    "1y": "DGS1",
+    "2y": "DGS2",
+    "3y": "DGS3",
+    "5y": "DGS5",
+}
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_fred_curve(start_date: str, end_date: str, interpolate_missing: bool = True) -> pd.DataFrame:
+    start_dt = pd.to_datetime(start_date)
+    end_dt = pd.to_datetime(end_date)
+
+    frames = []
+    for tenor, series_id in TENOR_SERIES.items():
+        url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
+        resp = requests.get(url, timeout=30)
+        resp.raise_for_status()
+
+        df = pd.read_csv(StringIO(resp.text))
+        date_col = df.columns[0]
+        df["date"] = pd.to_datetime(df[date_col], errors="coerce")
+        df[tenor] = pd.to_numeric(df[series_id], errors="coerce") / 100.0  # percent -> decimal
+        df = df.loc[(df["date"] >= start_dt) & (df["date"] <= end_dt), ["date", tenor]]
+        frames.append(df.set_index("date"))
+
+    curve_df = pd.concat(frames, axis=1).sort_index()
+
+    # Add 9m and 4y columns
+    curve_df["9m"] = pd.NA
+    curve_df["4y"] = pd.NA
+    ordered_cols = ["1m", "3m", "6m", "9m", "1y", "2y", "3y", "4y", "5y"]
+    curve_df = curve_df[ordered_cols]
+
+    if interpolate_missing:
+        # Interpolate across tenor maturities (columns) for each date row
+        tenor_years = pd.Index([1 / 12, 3 / 12, 6 / 12, 9 / 12, 1.0, 2.0, 3.0, 4.0, 5.0])
+        curve_df.columns = tenor_years
+        curve_df = curve_df.interpolate(method="index", axis=1, limit_area="inside")
+        curve_df.columns = ordered_cols
+
+    curve_df = curve_df.reset_index().rename(columns={"index": "date"})
+    curve_df["COB_DATE"] = curve_df["date"].dt.date
+    return curve_df
 
 
 start_str = start_date.isoformat() if hasattr(start_date, "isoformat") else str(start_date)
 end_str = end_date.isoformat() if hasattr(end_date, "isoformat") else str(end_date)
 
 try:
-    rates_df = fetch_fred_rate_eod(start_str, end_str, series="DGS3MO")
+    rates_df = fetch_fred_curve(start_str, end_str, interpolate_missing=True)
     st.dataframe(rates_df)
 except requests.RequestException as exc:
-    st.warning(f"Could not fetch rates; falling back to constant r. ({exc})")
+    st.warning(f"Could not fetch Treasury curve from FRED: {exc}")
     rates_df = pd.DataFrame()
+
 
 
 
