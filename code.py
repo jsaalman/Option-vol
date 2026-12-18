@@ -15,9 +15,9 @@ def get_client():
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_eod(symbol, expiration, start, end):
+def fetch_eod(symbol, start, end, corp):
     df = get_client().option_history_eod(
-        symbol=symbol, expiration=expiration, strike="*", right="both",
+        symbol=symbol, expiration="*", strike="*", right=corp,
         start_date=start, end_date=end,
     )
     return pd.DataFrame(df)
@@ -28,4 +28,10 @@ import streamlit as st
 start_date = st.text_input("Start Date (YYYY-MM-DD):", value="2026-12-01")
 
 
-end_date = st.text_input("End Date (YYYY-MM-DD):")
+end_date = st.text_input("End Date (YYYY-MM-DD):", value="2026-12-01")
+
+symbol = st.text_input("Select Ticker: ")
+
+call_df = fetch_eod(symbol=symbol, start_date, end_date, call)
+
+st.dataframe(call_df)
