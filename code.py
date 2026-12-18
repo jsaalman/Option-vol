@@ -60,7 +60,7 @@ client = get_client()
 
 # Inputs for testing a historical date
 symbol = st.text_input("Ticker Symbol", value="AAPL").upper()
-as_of_date = st.date_input("Historical Trade Date", value=date(2024, 11, 4))
+as_of_date = st.date_input("Historical Trade Date", value=date(2026, 11, 4))
 
 if st.button("Test Historical Option Pull"):
   with st.spinner(f"Fetching {symbol} options chain for {as_of_date}..."):
