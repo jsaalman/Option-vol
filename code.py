@@ -3,59 +3,37 @@ import pandas as pd
 import streamlit as st
 import yfinance as yf
 
-st.set_page_config(page_title="AAPL Complete Options Chain", layout="wide")
-st.title("Apple (AAPL) — All Expirations Options Chain")
+st.title("yfinance test")
+st.write("yfinance version:", yf.__version__)
 
-@st.cache_data(ttl=300)  # Cache for 5 minutes to avoid repeated API calls
-def get_complete_options_chain(symbol):
-    ticker = yf.Ticker(symbol)
-    expirations = ticker.options
+symbol = st.text_input("Ticker", "AAPL").upper()
 
-    all_calls = []
-    all_puts = []
+if st.button("Run test"):
+    t = yf.Ticker(symbol)
 
-    for exp in expirations:
-        chain = ticker.option_chain(exp)
-        
-        calls = chain.calls.copy()
-        calls.insert(0, "expiration", exp)
-        all_calls.append(calls)
+    # 1. Price history
+    try:
+        hist = t.history(period="5d")
+        if hist.empty:
+            st.error("Price history: empty")
+        else:
+            st.success(f"Price history OK. Last close: {hist['Close'].iloc[-1]:.2f}")
+    except Exception as e:
+        st.error(f"Price history failed: {e!r}")
 
-        puts = chain.puts.copy()
-        puts.insert(0, "expiration", exp)
-        all_puts.append(puts)
+    # 2. Expirations
+    try:
+        exps = t.options
+        if not exps:
+            st.error("Expirations: empty (Yahoo likely blocking this host)")
+        else:
+            st.success(f"Expirations OK: {len(exps)} found. First 3: {exps[:3]}")
 
-    calls_df = pd.concat(all_calls, ignore_index=True) if all_calls else pd.DataFrame()
-    puts_df = pd.concat(all_puts, ignore_index=True) if all_puts else pd.DataFrame()
-
-    return calls_df, puts_df
-
-with st.spinner("Fetching all expiration dates for AAPL..."):
-    calls_df, puts_df = get_complete_options_chain("AAPL")
-
-if not calls_df.empty or not puts_df.empty:
-    st.subheader(f"All Calls ({len(calls_df):,} contracts)")
-    st.dataframe(calls_df, use_container_width=True, hide_index=True)
-
-    st.subheader(f"All Puts ({len(puts_df):,} contracts)")
-    st.dataframe(puts_df, use_container_width=True, hide_index=True)
-else:
-    st.error("No options data available for AAPL.")
-
-from datetime import date
-import streamlit as st
-from thetadata import ThetaClient
-
-st.title("ThetaData Historical Options Test")
-
-
-@st.cache_resource
-def get_client():
-  return ThetaClient(
-      api_key=st.secrets["THETADATA_API_KEY"],
-      dataframe_type="pandas",
-  )
-
-
+            # 3. One chain
+            chain = t.option_chain(exps[0])
+            st.success(f"Chain OK: {len(chain.calls)} calls, {len(chain.puts)} puts")
+            st.dataframe(chain.calls.head())
+    except Exception as e:
+        st.error(f"Options failed: {e!r}")
 client = get_client()
 
