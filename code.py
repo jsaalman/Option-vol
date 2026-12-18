@@ -319,27 +319,41 @@ final_df = valid_calls[
     & (valid_calls["DTE"] > 7)
     & (valid_calls["DTE"] <= 365)
     & (valid_calls["Moneyness"] <= 1.5)
-    & (valid_calls["COB_DATE"] == date(2026, 12, 9))
+    #& (valid_calls["COB_DATE"] == date(2026, 12, 9))
 ].copy()
 
 #st.dataframe(final_df)
 
 import plotly.graph_objects as go
 
-plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"]).copy()
+# Keep all dates in final_df (remove the hardcoded date(2026, 12, 9) filter above)
+surface_base_df = valid_calls[
+    (valid_calls["iv"].notna())
+    & (valid_calls["DTE"] > 7)
+    & (valid_calls["DTE"] <= 365)
+    & (valid_calls["Moneyness"] <= 1.5)
+].copy()
 
-if len(plot_df) >= 3:
-    # 1. Build regular Moneyness and DTE bins
-    m_edges = np.linspace(plot_df["Moneyness"].min(), plot_df["Moneyness"].max(), 31)
-    dte_edges = np.linspace(plot_df["DTE"].min(), plot_df["DTE"].max(), 21)
+cob_dates = sorted(surface_base_df["COB_DATE"].dropna().unique())
 
+
+def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> go.Figure:
+    plot_df = day_df.dropna(subset=["Moneyness", "DTE", "iv"]).copy()
+
+    # Shared grid bounds across all dates so the axes don't jump during animation
+    m_min = max(0.4, float(surface_base_df["Moneyness"].min()))
+    m_max = min(1.5, float(surface_base_df["Moneyness"].max()))
+    dte_min = float(surface_base_df["DTE"].min())
+    dte_max = float(surface_base_df["DTE"].max())
+
+    m_edges = np.linspace(m_min, m_max, 31)
+    dte_edges = np.linspace(dte_min, dte_max, 21)
     m_centers = 0.5 * (m_edges[:-1] + m_edges[1:])
     dte_centers = 0.5 * (dte_edges[:-1] + dte_edges[1:])
 
     plot_df["m_bin"] = pd.cut(plot_df["Moneyness"], bins=m_edges, labels=m_centers, include_lowest=True)
     plot_df["dte_bin"] = pd.cut(plot_df["DTE"], bins=dte_edges, labels=dte_centers, include_lowest=True)
 
-    # 2. IV matrix (DTE x Moneyness)
     iv_grid = (
         plot_df.pivot_table(
             index="dte_bin",
@@ -356,14 +370,12 @@ if len(plot_df) >= 3:
     x_vals = iv_grid.columns.to_numpy(dtype="float64")
     y_vals = iv_grid.index.to_numpy(dtype="float64")
 
-    # 3. Volume matrix (DTE x Moneyness) placed underneath the IV surface
-    vol_col = "volume" if "volume" in plot_df.columns else None
-    if vol_col:
+    if "volume" in plot_df.columns:
         vol_grid = (
             plot_df.pivot_table(
                 index="dte_bin",
                 columns="m_bin",
-                values=vol_col,
+                values="volume",
                 aggfunc="sum",
                 observed=False,
             )
@@ -378,21 +390,20 @@ if len(plot_df) >= 3:
         vol_matrix = np.zeros_like(z_iv)
         vol_scaled = np.zeros_like(z_iv)
 
-    # Anchor the volume layer below the lowest IV so it sits cleanly underneath
     z_min_iv = float(np.nanmin(z_iv))
     z_span_iv = max(float(np.nanmax(z_iv) - z_min_iv), 0.1)
     z_vol_base = z_min_iv - 0.65 * z_span_iv
     z_vol_surface = z_vol_base + 0.35 * z_span_iv * vol_scaled
 
-    # 4. Higher-contrast IV bounds (percentile clip avoids 1-2 spikes flattening the rest)
-    iv_cmin = float(np.nanpercentile(z_iv, 5))
-    iv_cmax = float(np.nanpercentile(z_iv, 95))
+    # Fixed color bounds across the full date range so contrast stays comparable frame-to-frame
+    all_iv = surface_base_df["iv"].to_numpy(dtype="float64")
+    iv_cmin = float(np.nanpercentile(all_iv, 5))
+    iv_cmax = float(np.nanpercentile(all_iv, 95))
     if iv_cmax <= iv_cmin:
-        iv_cmin, iv_cmax = float(np.nanmin(z_iv)), float(np.nanmax(z_iv))
+        iv_cmin, iv_cmax = float(np.nanmin(all_iv)), float(np.nanmax(all_iv))
 
     fig = go.Figure()
 
-    # Volume slab underneath
     fig.add_trace(
         go.Surface(
             x=x_vals,
@@ -412,7 +423,6 @@ if len(plot_df) >= 3:
         )
     )
 
-    # High-contrast IV surface on top
     fig.add_trace(
         go.Surface(
             x=x_vals,
@@ -435,21 +445,47 @@ if len(plot_df) >= 3:
     )
 
     fig.update_layout(
-        title="Call IV Surface with Underlying Volume Slab",
+        title=f"Call IV Surface & Volume Slab — {cob_date}",
         scene=dict(
             xaxis_title="Moneyness",
             yaxis_title="DTE",
             zaxis_title="IV / Volume Layer",
             yaxis=dict(autorange="reversed"),
-            camera=dict(eye=dict(x=-1.6, y=-1.6, z=0.9)),
+            camera=dict(eye=camera_eye or dict(x=-1.6, y=-1.6, z=0.9)),
         ),
         height=700,
         margin=dict(l=0, r=0, b=0, t=40),
     )
+    return fig
 
-    st.plotly_chart(fig, use_container_width=True)
+
+if len(cob_dates) > 0:
+    ctrl1, ctrl2, ctrl3 = st.columns([1, 2, 1])
+    start_anim = ctrl1.button("▶ Start Animation")
+    selected_date = ctrl2.selectbox("COB_DATE", cob_dates, index=0)
+    step_delay = ctrl3.slider("Seconds / frame", min_value=0.2, max_value=2.0, value=0.7, step=0.1)
+
+    chart_slot = st.empty()
+    table_slot = st.empty()
+
+    if start_anim and len(cob_dates) > 1:
+        for d in cob_dates:
+            day_df = surface_base_df[surface_base_df["COB_DATE"] == d]
+            if len(day_df) >= 3:
+                fig = build_iv_volume_figure(day_df, d)
+                chart_slot.plotly_chart(fig, use_container_width=True, key=f"anim_{d}")
+                table_slot.dataframe(day_df)
+            time.sleep(step_delay)
+    else:
+        day_df = surface_base_df[surface_base_df["COB_DATE"] == selected_date]
+        if len(day_df) >= 3:
+            fig = build_iv_volume_figure(day_df, selected_date)
+            chart_slot.plotly_chart(fig, use_container_width=True, key=f"static_{selected_date}")
+            table_slot.dataframe(day_df)
+        else:
+            st.info("Need at least 3 valid points for this COB_DATE.")
 else:
-    st.info("Need at least 3 valid points to plot the 3D IV surface.")
+    st.info("No valid rows available to animate.")
 
 
 st.subheader("Underlying data for chart:")
