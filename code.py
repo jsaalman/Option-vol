@@ -33,7 +33,7 @@ start_date = st.date_input("Start Date (YYYY-MM-DD):", value="2026-12-01")
 
 end_date = st.date_input("End Date (YYYY-MM-DD):", value="2026-12-01")
 
-symbol = st.text_input("Select Ticker: ")
+symbol = st.text_input("Select Ticker: ", value='AAPL')
 
 dates = pd.date_range(start=start_date, end=end_date)
 
