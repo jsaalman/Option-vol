@@ -25,10 +25,10 @@ def fetch_eod(symbol, start, end, corp):
 from datetime import datetime
 import streamlit as st
 
-start_date = st.text_input("Start Date (YYYY-MM-DD):", value="2026-12-01")
+start_date = st.date_input("Start Date (YYYY-MM-DD):", value="2026-12-01")
 
 
-end_date = st.text_input("End Date (YYYY-MM-DD):", value="2026-12-01")
+end_date = st.date_input("End Date (YYYY-MM-DD):", value="2026-12-01")
 
 symbol = st.text_input("Select Ticker: ")
 
