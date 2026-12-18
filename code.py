@@ -39,8 +39,14 @@ date_df = pd.DataFrame({"date": dates})
 
 call_df = fetch_eod(symbol, start_date, end_date, "call")
 
+call_df = pd.DataFrame(call_df)
+
+# call_df['COB_DATE'] = 
+
 st.dataframe(call_df)
 
 price_df = get_client().stock_history_eod(symbol=symbol, start_date = start_date, end_date = end_date)
 
 st.dataframe(price_df)
+
+
