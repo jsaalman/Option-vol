@@ -452,5 +452,5 @@ else:
     st.info("Need at least 3 valid points to plot the 3D IV surface.")
 
 
-st.subtitle("Underlying data for chart:")
+st.subheader("Underlying data for chart:")
 st.dataframe(final_df)
