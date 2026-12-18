@@ -137,9 +137,6 @@ result = BI_IV(351.5, 80, 0.0428, 10/365, 1.8, 277)
 
 st.write(result)
 
-from io import StringIO
-import numpy as np
-import requests
 
 FRED_TENOR_SERIES = {
     "1m": "DGS1MO",
@@ -151,19 +148,24 @@ FRED_TENOR_SERIES = {
     "5y": "DGS5",
 }
 
+FRED_TENOR_DAYS = {
+    "1m": 30,
+    "3m": 90,
+    "6m": 180,
+    "9m": 270,
+    "1y": 365,
+    "2y": 730,
+    "3y": 1095,
+    "4y": 1460,
+    "5y": 1825,
+}
+
 FRED_TENOR_YEARS = {
-    "1m": 1 / 12,
-    "3m": 3 / 12,
-    "6m": 6 / 12,
-    "9m": 9 / 12,
-    "1y": 1.0,
-    "2y": 2.0,
-    "3y": 3.0,
-    "4y": 4.0,
-    "5y": 5.0,
+    tenor: days / 365.0 for tenor, days in FRED_TENOR_DAYS.items()
 }
 
 ORDERED_TENORS = ["1m", "3m", "6m", "9m", "1y", "2y", "3y", "4y", "5y"]
+LONG_RATE_COLUMNS = ["COB_DATE", "tenor_days", "rate"]
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -206,26 +208,39 @@ def fetch_fred_curve(
 
     curve_df = curve_df.reset_index().rename(columns={"index": "date"})
     curve_df["COB_DATE"] = pd.to_datetime(curve_df["date"]).dt.date
-    return curve_df[["COB_DATE", *ORDERED_TENORS]]
+
+    long_df = curve_df.melt(
+        id_vars=["COB_DATE"],
+        value_vars=ORDERED_TENORS,
+        var_name="tenor",
+        value_name="rate",
+    )
+    long_df["tenor_days"] = long_df["tenor"].map(FRED_TENOR_DAYS).astype("int64")
+    long_df["rate"] = pd.to_numeric(long_df["rate"], errors="coerce")
+    long_df = (
+        long_df.dropna(subset=["rate"])
+        .sort_values(["COB_DATE", "tenor_days"])
+        .reset_index(drop=True)
+    )
+    return long_df[LONG_RATE_COLUMNS]
 
 
 def get_rate_for_dte(rates_df: pd.DataFrame, cob_date, dte: float, fallback_r: float = 0.0428) -> float:
     if rates_df.empty or dte <= 0:
         return fallback_r
 
-    row = rates_df.loc[rates_df["COB_DATE"] == cob_date]
-    if row.empty:
-        row = rates_df.iloc[[-1]]
+    rows = rates_df.loc[rates_df["COB_DATE"] == cob_date]
+    if rows.empty:
+        latest_date = rates_df["COB_DATE"].max()
+        rows = rates_df.loc[rates_df["COB_DATE"] == latest_date]
 
-    tenor_years = np.array([FRED_TENOR_YEARS[t] for t in ORDERED_TENORS], dtype="float64")
-    values = row[ORDERED_TENORS].iloc[0].to_numpy(dtype="float64")
-
-    valid_mask = ~np.isnan(values)
-    if not valid_mask.any():
+    rows = rows.dropna(subset=["rate"]).sort_values("tenor_days")
+    if rows.empty:
         return fallback_r
 
-    t_years = dte / 365.0
-    return float(np.interp(t_years, tenor_years[valid_mask], values[valid_mask]))
+    xp = rows["tenor_days"].to_numpy(dtype="float64")
+    fp = rows["rate"].to_numpy(dtype="float64")
+    return float(np.interp(float(dte), xp, fp))
 
 
 start_str = start_date.isoformat() if hasattr(start_date, "isoformat") else str(start_date)
@@ -236,7 +251,8 @@ try:
     st.dataframe(rates_df)
 except requests.RequestException as exc:
     st.warning(f"Could not fetch Treasury curve from FRED; using fallback rate. ({exc})")
-    rates_df = pd.DataFrame(columns=["COB_DATE", *ORDERED_TENORS])
+    rates_df = pd.DataFrame(columns=LONG_RATE_COLUMNS)
+
 
 
 
