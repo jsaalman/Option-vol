@@ -72,6 +72,7 @@ def C_blackscholes(spot, strike, r, T, Vol):
     d1 = (math.log(spot/strike) + (r+(Vol**2)/2)*T) / (Vol*(T**0.5))
     d2 = d1 - (Vol*(T**0.5))
     C = spot*cumdist(d1) - (strike*math.exp(-r*T) * cumdist(d2))
+    return C
 
 def BI_IV(spot, strike, r, T, Vol, c_market):
     iv = Vol
