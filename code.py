@@ -62,10 +62,19 @@ call_df['DTE'] = (
     - pd.to_datetime(call_df['COB_DATE']).dt.normalize()
 ).dt.days
 
-
-st.dataframe(call_df)
+#st.dataframe(call_df)
 
 st.dataframe(price_df)
+
+valid_calls = call_df[
+    (call_df["bid"] > 0)
+    & (call_df["ask"] >= call_df["bid"])
+    & (call_df["strike"] > 0)
+    & (call_df["DTE"] > 0)
+].copy()
+valid_calls["mid"] = (valid_calls["bid"] + valid_calls["ask"]) / 2
+
+st.dataframe(valid_calls)
 
 def cumdist(num):
     return 0.5 * (1 + math.erf(num / math.sqrt(2)))
