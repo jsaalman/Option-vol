@@ -77,7 +77,7 @@ valid_calls = call_df[
 ].copy()
 valid_calls["mid"] = (valid_calls["bid"] + valid_calls["ask"]) / 2
 
-st.dataframe(valid_calls)
+#st.dataframe(valid_calls)
 
 def cumdist(num):
     return 0.5 * (1 + math.erf(num / math.sqrt(2)))
@@ -254,7 +254,39 @@ except requests.RequestException as exc:
     rates_df = pd.DataFrame(columns=LONG_RATE_COLUMNS)
 
 
-st.dataframe(rates_df)
+if not rates_df.empty:
+    calls_for_merge = valid_calls.reset_index().rename(columns={"index": "_row_id"})
+    calls_for_merge["_cob_dt"] = pd.to_datetime(calls_for_merge["COB_DATE"])
+    calls_for_merge["_dte"] = calls_for_merge["DTE"].astype("int64")
+    calls_for_merge = calls_for_merge.sort_values(["_dte", "_cob_dt"])
 
+    rates_for_merge = rates_df.dropna(subset=["rate"]).copy()
+    rates_for_merge["_cob_dt"] = pd.to_datetime(rates_for_merge["COB_DATE"])
+    rates_for_merge["_tenor"] = rates_for_merge["tenor_days"].astype("int64")
+    rates_for_merge = rates_for_merge.sort_values(["_tenor", "_cob_dt"])
+
+    valid_calls = (
+        pd.merge_asof(
+            calls_for_merge,
+            rates_for_merge[["_cob_dt", "_tenor", "rate"]],
+            left_on="_dte",
+            right_on="_tenor",
+            by="_cob_dt",
+            direction="nearest",
+        )
+        .sort_values("_row_id")
+        .set_index("_row_id")
+        .drop(columns=["_cob_dt", "_dte"])
+        .rename(columns={"rate": "r", "_tenor": "matched_tenor_days"})
+    )
+    valid_calls.index.name = None
+else:
+    valid_calls["matched_tenor_days"] = pd.NA
+    valid_calls["r"] = 0.0428
+
+# Optional fallback if any COB_DATE was missing from FRED (e.g., holiday/weekend)
+valid_calls["r"] = valid_calls["r"].fillna(0.0428)
+
+st.dataframe(valid_calls)
 
 #for row in valid_calls[['Underlying_Close','strike',
