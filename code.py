@@ -134,3 +134,29 @@ result = BI_IV(351.5, 80, 0.0428, 10/365, 1.8, 277)
 
 st.write(result)
 
+import pandas as pd
+import requests
+import streamlit as st
+
+BASE_URL = "http://127.0.0.1:25503/v3"
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_rates_eod(start_date: str, end_date: str, format: str = "json") -> pd.DataFrame:
+    resp = requests.get(
+        f"{BASE_URL}/interest_rate/history/eod",
+        params={"start_date": start_date, "end_date": end_date, "format": format},
+        timeout=30,
+    )
+    resp.raise_for_status()
+    payload = resp.json()
+    return pd.DataFrame(payload)
+
+start_str = start_date.isoformat() if hasattr(start_date, "isoformat") else str(start_date)
+end_str = end_date.isoformat() if hasattr(end_date, "isoformat") else str(end_date)
+
+rates_df = fetch_rates_eod(start_str, end_str)
+st.dataframe(rates_df)
+
+
+#for row in valid_calls[['Underlying_Close','strike',
