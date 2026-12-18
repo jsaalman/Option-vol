@@ -318,3 +318,29 @@ final_df = valid_calls[(valid_calls['iv'].notna()) & (valid_calls['DTE'] > 7) & 
 
 st.dataframe(final_df)
 
+import matplotlib.pyplot as plt
+
+plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"])
+
+if len(plot_df) >= 3:
+    fig = plt.figure(figsize=(8, 6))
+    ax = fig.add_subplot(111, projection="3d")
+
+    surf = ax.plot_trisurf(
+        plot_df["Moneyness"],
+        plot_df["DTE"],
+        plot_df["iv"],
+        cmap="viridis",
+        edgecolor="none",
+    )
+    ax.set_xlabel("Moneyness")
+    ax.set_ylabel("DTE")
+    ax.set_zlabel("IV")
+    ax.view_init(azim=-110)
+    fig.colorbar(surf, ax=ax, shrink=0.6, label="IV")
+
+    st.pyplot(fig)
+    plt.close(fig)
+else:
+    st.info("Need at least 3 valid points to plot the 3D IV surface.")
+
