@@ -36,8 +36,6 @@ dates = pd.date_range(start=start_date, end=end_date)
 # 3. Put them into a DataFrame
 date_df = pd.DataFrame({"date": dates})
 
-st.dataframe(date_df)
-
 
 call_df = fetch_eod(symbol, start_date, end_date, "call")
 
