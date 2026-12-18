@@ -54,7 +54,7 @@ price_lookup = price_df.drop_duplicates('COB_DATE').set_index('COB_DATE')['close
 # Map the closing price onto call_df
 call_df['Underlying_Close'] = call_df['COB_DATE'].map(price_lookup)
 
-#call_df['Moneyness'] = call_df['Underlying_Close'] / call_df['strike']
+call_df['Moneyness'] = call_df['Underlying_Close'] / call_df['strike']
 
 st.dataframe(call_df)
 
