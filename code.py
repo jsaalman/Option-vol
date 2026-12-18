@@ -41,7 +41,7 @@ call_df = fetch_eod(symbol, start_date, end_date, "call")
 
 call_df = pd.DataFrame(call_df)
 
-call_df['COB_DATE'] = pd.to_datetime(df['created']).dt.date
+call_df['COB_DATE'] = pd.to_datetime(call_df['created']).dt.date
 
 st.dataframe(call_df)
 
