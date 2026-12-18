@@ -324,7 +324,6 @@ final_df = valid_calls[
 
 st.dataframe(final_df)
 
-import matplotlib.pyplot as plt
 import plotly.graph_objects as go
 
 plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"]).copy()
@@ -340,8 +339,8 @@ if len(plot_df) >= 3:
     plot_df["m_bin"] = pd.cut(plot_df["Moneyness"], bins=m_edges, labels=m_centers, include_lowest=True)
     plot_df["dte_bin"] = pd.cut(plot_df["DTE"], bins=dte_edges, labels=dte_centers, include_lowest=True)
 
-    # 2. Pivot to a (DTE x Moneyness) matrix and fill sparse gaps
-    grid = (
+    # 2. IV matrix (DTE x Moneyness)
+    iv_grid = (
         plot_df.pivot_table(
             index="dte_bin",
             columns="m_bin",
@@ -353,56 +352,101 @@ if len(plot_df) >= 3:
         .interpolate(axis=0, limit_direction="both")
     )
 
-    z_matrix = grid.to_numpy(dtype="float64")
-    x_vals = grid.columns.to_numpy(dtype="float64")
-    y_vals = grid.index.to_numpy(dtype="float64")
+    z_iv = iv_grid.to_numpy(dtype="float64")
+    x_vals = iv_grid.columns.to_numpy(dtype="float64")
+    y_vals = iv_grid.index.to_numpy(dtype="float64")
 
-    # 3. Render interactive 3D surface (rotated 90° right from (1.6, -1.6))
-    fig = go.Figure(
-        data=[
-            go.Surface(
-                x=x_vals,
-                y=y_vals,
-                z=z_matrix,
-                colorscale="Viridis",
-                colorbar=dict(title="IV"),
-                contours=dict(
-                    z=dict(show=True, usecolormap=True, highlightcolor="white", project=dict(z=False))
-                ),
-                hovertemplate=(
-                    "Moneyness: %{x:.3f}<br>"
-                    "DTE: %{y:.0f}<br>"
-                    "IV: %{z:.3f}<extra></extra>"
-                ),
+    # 3. Volume matrix (DTE x Moneyness) placed underneath the IV surface
+    vol_col = "volume" if "volume" in plot_df.columns else None
+    if vol_col:
+        vol_grid = (
+            plot_df.pivot_table(
+                index="dte_bin",
+                columns="m_bin",
+                values=vol_col,
+                aggfunc="sum",
+                observed=False,
             )
-        ]
+            .reindex(index=iv_grid.index, columns=iv_grid.columns)
+            .fillna(0.0)
+        )
+        vol_matrix = vol_grid.to_numpy(dtype="float64")
+        vol_norm = np.log1p(vol_matrix)
+        vol_max = vol_norm.max() if vol_norm.max() > 0 else 1.0
+        vol_scaled = vol_norm / vol_max
+    else:
+        vol_matrix = np.zeros_like(z_iv)
+        vol_scaled = np.zeros_like(z_iv)
+
+    # Anchor the volume layer below the lowest IV so it sits cleanly underneath
+    z_min_iv = float(np.nanmin(z_iv))
+    z_span_iv = max(float(np.nanmax(z_iv) - z_min_iv), 0.1)
+    z_vol_base = z_min_iv - 0.65 * z_span_iv
+    z_vol_surface = z_vol_base + 0.35 * z_span_iv * vol_scaled
+
+    # 4. Higher-contrast IV bounds (percentile clip avoids 1-2 spikes flattening the rest)
+    iv_cmin = float(np.nanpercentile(z_iv, 5))
+    iv_cmax = float(np.nanpercentile(z_iv, 95))
+    if iv_cmax <= iv_cmin:
+        iv_cmin, iv_cmax = float(np.nanmin(z_iv)), float(np.nanmax(z_iv))
+
+    fig = go.Figure()
+
+    # Volume slab underneath
+    fig.add_trace(
+        go.Surface(
+            x=x_vals,
+            y=y_vals,
+            z=z_vol_surface,
+            surfacecolor=np.log1p(vol_matrix),
+            colorscale="Cividis",
+            opacity=0.72,
+            showscale=True,
+            colorbar=dict(title="log(1+Vol)", x=1.14, len=0.45, y=0.25),
+            customdata=vol_matrix,
+            hovertemplate=(
+                "Moneyness: %{x:.3f}<br>"
+                "DTE: %{y:.0f}<br>"
+                "Volume: %{customdata:,.0f}<extra></extra>"
+            ),
+        )
+    )
+
+    # High-contrast IV surface on top
+    fig.add_trace(
+        go.Surface(
+            x=x_vals,
+            y=y_vals,
+            z=z_iv,
+            colorscale="Turbo",
+            cmin=iv_cmin,
+            cmax=iv_cmax,
+            opacity=0.95,
+            colorbar=dict(title="IV", x=1.0, len=0.55, y=0.78),
+            contours=dict(
+                z=dict(show=True, usecolormap=False, color="rgba(255,255,255,0.35)", project=dict(z=False))
+            ),
+            hovertemplate=(
+                "Moneyness: %{x:.3f}<br>"
+                "DTE: %{y:.0f}<br>"
+                "IV: %{z:.3f}<extra></extra>"
+            ),
+        )
     )
 
     fig.update_layout(
-        title="Call IV Surface",
+        title="Call IV Surface with Underlying Volume Slab",
         scene=dict(
             xaxis_title="Moneyness",
             yaxis_title="DTE",
-            zaxis_title="IV",
+            zaxis_title="IV / Volume Layer",
             yaxis=dict(autorange="reversed"),
             camera=dict(eye=dict(x=-1.6, y=-1.6, z=0.9)),
         ),
-        height=650,
+        height=700,
         margin=dict(l=0, r=0, b=0, t=40),
     )
 
     st.plotly_chart(fig, use_container_width=True)
-
-    # 4. Volume chart directly underneath
-    if "volume" in final_df.columns:
-        vol_by_dte = (
-            final_df.groupby("DTE", as_index=False)["volume"]
-            .sum()
-            .sort_values("DTE")
-            .set_index("DTE")
-        )
-        st.subheader("Option Volume by DTE")
-        st.bar_chart(vol_by_dte, height=220, use_container_width=True)
 else:
     st.info("Need at least 3 valid points to plot the 3D IV surface.")
-
