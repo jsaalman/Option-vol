@@ -326,29 +326,72 @@ st.dataframe(final_df)
 
 import matplotlib.pyplot as plt
 
-plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"])
+import plotly.graph_objects as go
+
+plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"]).copy()
 
 if len(plot_df) >= 3:
-    fig = plt.figure(figsize=(8, 6))
-    ax = fig.add_subplot(111, projection="3d")
-    ax.invert_yaxis()
-    
+    # 1. Build regular Moneyness and DTE bins
+    m_edges = np.linspace(plot_df["Moneyness"].min(), plot_df["Moneyness"].max(), 31)
+    dte_edges = np.linspace(plot_df["DTE"].min(), plot_df["DTE"].max(), 21)
 
-    surf = ax.plot_trisurf(
-        plot_df["Moneyness"],
-        plot_df["DTE"],
-        plot_df["iv"],
-        cmap="viridis",
-        edgecolor="none",
+    m_centers = 0.5 * (m_edges[:-1] + m_edges[1:])
+    dte_centers = 0.5 * (dte_edges[:-1] + dte_edges[1:])
+
+    plot_df["m_bin"] = pd.cut(plot_df["Moneyness"], bins=m_edges, labels=m_centers, include_lowest=True)
+    plot_df["dte_bin"] = pd.cut(plot_df["DTE"], bins=dte_edges, labels=dte_centers, include_lowest=True)
+
+    # 2. Pivot to a (DTE x Moneyness) matrix and fill sparse gaps
+    grid = (
+        plot_df.pivot_table(
+            index="dte_bin",
+            columns="m_bin",
+            values="iv",
+            aggfunc="median",
+            observed=False,
+        )
+        .interpolate(axis=1, limit_direction="both")
+        .interpolate(axis=0, limit_direction="both")
     )
-    ax.set_xlabel("Moneyness")
-    ax.set_ylabel("DTE")
-    ax.set_zlabel("IV")
-    ax.view_init(azim=-110)
-    fig.colorbar(surf, ax=ax, shrink=0.6, label="IV")
 
-    st.pyplot(fig)
-    plt.close(fig)
+    z_matrix = grid.to_numpy(dtype="float64")
+    x_vals = grid.columns.to_numpy(dtype="float64")
+    y_vals = grid.index.to_numpy(dtype="float64")
+
+    # 3. Render interactive 3D surface
+    fig = go.Figure(
+        data=[
+            go.Surface(
+                x=x_vals,
+                y=y_vals,
+                z=z_matrix,
+                colorscale="Viridis",
+                colorbar=dict(title="IV"),
+                contours=dict(
+                    z=dict(show=True, usecolormap=True, highlightcolor="white", project=dict(z=False))
+                ),
+                hovertemplate=(
+                    "Moneyness: %{x:.3f}<br>"
+                    "DTE: %{y:.0f}<br>"
+                    "IV: %{z:.3f}<extra></extra>"
+                ),
+            )
+        ]
+    )
+
+    fig.update_layout(
+        title="Call IV Surface",
+        scene=dict(
+            xaxis_title="Moneyness",
+            yaxis_title="DTE",
+            zaxis_title="IV",
+            yaxis=dict(autorange="reversed"),
+            camera=dict(eye=dict(x=1.6, y=-1.6, z=0.9)),
+        ),
+        height=650,
+        margin=dict(l=0, r=0, b=0, t=40),
+    )
+
+    st.plotly_chart(fig, use_container_width=True)
 else:
     st.info("Need at least 3 valid points to plot the 3D IV surface.")
-
