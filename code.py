@@ -289,14 +289,14 @@ valid_calls["r"] = valid_calls["r"].fillna(0.0428)
 
 valid_calls["T"] = valid_calls['DTE']/365
 
-valid_calls['start_vol'] = 0.5
+valid_calls['a'] = 0.5
 
 valid_calls['iv'] = 0
 
 
 valid_calls["iv"] = np.nan
 
-cols = ["Underlying_Close", "strike", "r", "T", "start_vol", "mid"]
+cols = ["Underlying_Close", "strike", "r", "T", "a", "mid"]
 for row in valid_calls[cols].itertuples():
     try:
         iv = BI_IV(
@@ -304,7 +304,7 @@ for row in valid_calls[cols].itertuples():
             row.strike,
             row.r,
             row.T,
-            row.start_vol,
+            row.a,
             row.mid,
         )
     except (ValueError, ZeroDivisionError, OverflowError):
@@ -323,6 +323,8 @@ final_df = valid_calls[
 ].copy()
 
 #st.dataframe(final_df)
+
+###############################################################################################################################################################
 
 import plotly.graph_objects as go
 
