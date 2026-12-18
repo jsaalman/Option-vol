@@ -65,7 +65,7 @@ def cumdist(num):
     return 0.5 * (1 + math.erf(num / math.sqrt(2)))
 
 def normal_pdf(x, mu=0.0, sigma = 1.0):
-    return (1/ (sigma * math.sqrt(2 * math.pi))) * math.exp(-0.5 * (( x - mu) / sigma) ** 2
+    return (1/ (sigma * math.sqrt(2 * math.pi))) * math.exp(-0.5 * (( x - mu) / sigma) ** 2)
 
 
 def C_blackscholes(spot, strike, r, T, Vol):
