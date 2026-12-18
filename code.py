@@ -471,7 +471,7 @@ if len(cob_dates) > 0:
     # start_anim = ctrl1.button("▶ Start Animation")
     # selected_date = ctrl2.selectbox("COB_DATE", cob_dates, index=0)
     # step_delay = ctrl3.slider("Seconds / frame", min_value=0.2, max_value=2.0, value=0.7, step=0.1)
-    selected_date = st.selectbox("COB_DATE", cob_dates, index=0)
+    selected_date = st.selectbox("DATE", cob_dates, index=0)
 
     chart_slot = st.empty()
     #table_slot = st.empty()
