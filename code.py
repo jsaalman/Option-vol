@@ -314,7 +314,7 @@ for row in valid_calls[cols].itertuples():
 
 st.dataframe(valid_calls)
 
-final_df = valid_calls[(valid_calls['iv'].notna()) & (valid_calls['DTE'] > 7)].copy()
+final_df = valid_calls[(valid_calls['iv'].notna()) & (valid_calls['DTE'] > 7) & (valid_calls['DTE'] <= 365)].copy()
 
 st.dataframe(final_df)
 
