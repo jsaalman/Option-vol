@@ -325,6 +325,8 @@ plot_df = final_df.dropna(subset=["Moneyness", "DTE", "iv"])
 if len(plot_df) >= 3:
     fig = plt.figure(figsize=(8, 6))
     ax = fig.add_subplot(111, projection="3d")
+    ax.invert_yaxis()
+    
 
     surf = ax.plot_trisurf(
         plot_df["Moneyness"],
