@@ -40,3 +40,58 @@ if not calls_df.empty or not puts_df.empty:
     st.dataframe(puts_df, use_container_width=True, hide_index=True)
 else:
     st.error("No options data available for AAPL.")
+
+from datetime import date
+import streamlit as st
+from thetadata import ThetaClient
+
+st.title("ThetaData Historical Options Test")
+
+
+@st.cache_resource
+def get_client():
+  return ThetaClient(
+      api_key=st.secrets["THETADATA_API_KEY"],
+      dataframe_type="pandas",
+  )
+
+
+client = get_client()
+
+# Inputs for testing a historical date
+symbol = st.text_input("Ticker Symbol", value="AAPL").upper()
+as_of_date = st.date_input("Historical Trade Date", value=date(2024, 11, 4))
+
+if st.button("Test Historical Option Pull"):
+  with st.spinner(f"Fetching {symbol} options chain for {as_of_date}..."):
+    try:
+      # expiration="*" fetches all active expirations and strikes for that day
+      df = client.option_history_eod(
+          symbol=symbol,
+          expiration="*",
+          start_date=as_of_date,
+          end_date=as_of_date,
+      )
+
+      if df.empty:
+        st.warning(
+            "No data returned. Check that the selected date was a valid market"
+            " trading day."
+        )
+      else:
+        st.success(f"Success! Retrieved {len(df):,} option contracts.")
+
+        # Split into separate Calls and Puts DataFrames
+        calls_df = df[df["right"] == "call"].reset_index(drop=True)
+        puts_df = df[df["right"] == "put"].reset_index(drop=True)
+
+        tab1, tab2 = st.tabs(
+            [f"Calls ({len(calls_df):,})", f"Puts ({len(puts_df):,})"]
+        )
+        with tab1:
+          st.dataframe(calls_df, use_container_width=True)
+        with tab2:
+          st.dataframe(puts_df, use_container_width=True)
+
+    except Exception as e:
+      st.error(f"Error fetching data: {e}")
