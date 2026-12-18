@@ -314,7 +314,13 @@ for row in valid_calls[cols].itertuples():
 
 st.dataframe(valid_calls)
 
-final_df = valid_calls[(valid_calls['iv'].notna()) & (valid_calls['DTE'] > 7) & (valid_calls['DTE'] <= 365) & (valid_calls['Moneyness'] <= 2) & (valid_calls['COB_DATE'] == 2026-12-09)].copy()
+final_df = valid_calls[
+    (valid_calls["iv"].notna())
+    & (valid_calls["DTE"] > 7)
+    & (valid_calls["DTE"] <= 365)
+    & (valid_calls["Moneyness"] <= 2)
+    & (valid_calls["COB_DATE"] == date(2026, 12, 9))
+].copy()
 
 st.dataframe(final_df)
 
