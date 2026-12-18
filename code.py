@@ -23,4 +23,3 @@ def fetch_eod(symbol, expiration, start, end):
     return pd.DataFrame(df)
 
 start_date = st.date_input("Start Date: ")
-print(start_date)
