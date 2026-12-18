@@ -1,7 +1,6 @@
 from datetime import date
 import pandas as pd
 import streamlit as st
-from thetadata import ThetaClient
 import yfinance as yf
 
 st.set_page_config(page_title="AAPL Complete Options Chain", layout="wide")
