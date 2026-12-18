@@ -67,7 +67,7 @@ call_df['DTE'] = (
 
 #st.dataframe(call_df)
 
-st.dataframe(price_df)
+#st.dataframe(price_df)
 
 valid_calls = call_df[
     (call_df["bid"] > 0)
@@ -135,7 +135,7 @@ def BI_IV(spot, strike, r, T, Vol, c_market):
 
 result = BI_IV(351.5, 80, 0.0428, 10/365, 1.8, 277)
 
-st.write(result)
+#st.write(result)
 
 
 FRED_TENOR_SERIES = {
@@ -312,7 +312,7 @@ for row in valid_calls[cols].itertuples():
     valid_calls.at[row.Index, "iv"] = iv
 
 
-st.dataframe(valid_calls)
+#st.dataframe(valid_calls)
 
 final_df = valid_calls[
     (valid_calls["iv"].notna())
@@ -322,7 +322,7 @@ final_df = valid_calls[
     & (valid_calls["COB_DATE"] == date(2026, 12, 9))
 ].copy()
 
-st.dataframe(final_df)
+#st.dataframe(final_df)
 
 import plotly.graph_objects as go
 
@@ -450,3 +450,7 @@ if len(plot_df) >= 3:
     st.plotly_chart(fig, use_container_width=True)
 else:
     st.info("Need at least 3 valid points to plot the 3D IV surface.")
+
+
+st.subtitle("Underlying data for chart:")
+st.dataframe(final_df)
