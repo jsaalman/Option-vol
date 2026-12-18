@@ -339,7 +339,6 @@ surface_base_df = valid_calls[
     & (valid_calls["Moneyness"] <= 1.5)
 ].copy()
 
-surface_base_df["iv"] = surface_base_df["iv"] * 100 & "%"
 
 cob_dates = sorted(surface_base_df["COB_DATE"].dropna().unique())
 
