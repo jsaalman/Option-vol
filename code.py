@@ -22,4 +22,13 @@ def fetch_eod(symbol, expiration, start, end):
     )
     return pd.DataFrame(df)
 
-start_date = st.date_input("Start Date: ")
+from datetime import datetime
+import streamlit as st
+
+date_str = st.text_input("Start Date (YYYY-MM-DD):", value="2026-12-01")
+
+try:
+    start_date = datetime.strptime(date_str, "%Y-%m-%d").date()
+except ValueError:
+    st.error("Please enter a valid date in YYYY-MM-DD format.")
+
