@@ -58,7 +58,7 @@ price_lookup = price_df.drop_duplicates('COB_DATE').set_index('COB_DATE')['close
 # Map the closing price onto call_df
 call_df['Underlying_Close'] = call_df['COB_DATE'].map(price_lookup)
 
-call_df['Moneyness'] = call_df['Underlying_Close'] - call_df['strike']
+call_df['Moneyness'] = call_df['Underlying_Close'] / call_df['strike']
 
 call_df['DTE'] = (
     pd.to_datetime(call_df['expiration']).dt.normalize()
@@ -318,7 +318,7 @@ final_df = valid_calls[
     (valid_calls["iv"].notna())
     & (valid_calls["DTE"] > 7)
     & (valid_calls["DTE"] <= 365)
-    #& (valid_calls["Moneyness"] <= 2)
+    & (valid_calls["Moneyness"] <= 2)
     & (valid_calls["COB_DATE"] == date(2026, 12, 9))
 ].copy()
 
