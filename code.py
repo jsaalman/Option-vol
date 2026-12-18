@@ -6,6 +6,9 @@ import streamlit as st
 import math
 import yfinance as yf
 from thetadata import ThetaClient
+from io import StringIO
+import numpy as np
+import requests
 
 def get_client():
     return ThetaClient(
@@ -134,19 +137,11 @@ result = BI_IV(351.5, 80, 0.0428, 10/365, 1.8, 277)
 
 st.write(result)
 
-import pandas as pd
-import requests
-import streamlit as st
-
-BASE_URL = "http://127.0.0.1:25503/v3"
-
-
 from io import StringIO
-import pandas as pd
+import numpy as np
 import requests
-import streamlit as st
 
-TENOR_SERIES = {
+FRED_TENOR_SERIES = {
     "1m": "DGS1MO",
     "3m": "DGS3MO",
     "6m": "DGS6MO",
@@ -156,14 +151,32 @@ TENOR_SERIES = {
     "5y": "DGS5",
 }
 
+FRED_TENOR_YEARS = {
+    "1m": 1 / 12,
+    "3m": 3 / 12,
+    "6m": 6 / 12,
+    "9m": 9 / 12,
+    "1y": 1.0,
+    "2y": 2.0,
+    "3y": 3.0,
+    "4y": 4.0,
+    "5y": 5.0,
+}
+
+ORDERED_TENORS = ["1m", "3m", "6m", "9m", "1y", "2y", "3y", "4y", "5y"]
+
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_fred_curve(start_date: str, end_date: str, interpolate_missing: bool = True) -> pd.DataFrame:
+def fetch_fred_curve(
+    start_date: str,
+    end_date: str,
+    interpolate_missing: bool = True,
+) -> pd.DataFrame:
     start_dt = pd.to_datetime(start_date)
     end_dt = pd.to_datetime(end_date)
 
     frames = []
-    for tenor, series_id in TENOR_SERIES.items():
+    for tenor, series_id in FRED_TENOR_SERIES.items():
         url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
         resp = requests.get(url, timeout=30)
         resp.raise_for_status()
@@ -171,28 +184,48 @@ def fetch_fred_curve(start_date: str, end_date: str, interpolate_missing: bool =
         df = pd.read_csv(StringIO(resp.text))
         date_col = df.columns[0]
         df["date"] = pd.to_datetime(df[date_col], errors="coerce")
-        df[tenor] = pd.to_numeric(df[series_id], errors="coerce") / 100.0  # percent -> decimal
+        df[tenor] = pd.to_numeric(df[series_id], errors="coerce") / 100.0
         df = df.loc[(df["date"] >= start_dt) & (df["date"] <= end_dt), ["date", tenor]]
         frames.append(df.set_index("date"))
 
     curve_df = pd.concat(frames, axis=1).sort_index()
 
-    # Add 9m and 4y columns
-    curve_df["9m"] = pd.NA
-    curve_df["4y"] = pd.NA
-    ordered_cols = ["1m", "3m", "6m", "9m", "1y", "2y", "3y", "4y", "5y"]
-    curve_df = curve_df[ordered_cols]
+    curve_df["9m"] = np.nan
+    curve_df["4y"] = np.nan
+    curve_df = (
+        curve_df.reindex(columns=ORDERED_TENORS)
+        .apply(pd.to_numeric, errors="coerce")
+        .astype("float64")
+    )
 
-    if interpolate_missing:
-        # Interpolate across tenor maturities (columns) for each date row
-        tenor_years = pd.Index([1 / 12, 3 / 12, 6 / 12, 9 / 12, 1.0, 2.0, 3.0, 4.0, 5.0])
-        curve_df.columns = tenor_years
+    if interpolate_missing and not curve_df.empty:
+        tenor_index = pd.Index([FRED_TENOR_YEARS[t] for t in ORDERED_TENORS])
+        curve_df.columns = tenor_index
         curve_df = curve_df.interpolate(method="index", axis=1, limit_area="inside")
-        curve_df.columns = ordered_cols
+        curve_df.columns = ORDERED_TENORS
 
     curve_df = curve_df.reset_index().rename(columns={"index": "date"})
-    curve_df["COB_DATE"] = curve_df["date"].dt.date
-    return curve_df
+    curve_df["COB_DATE"] = pd.to_datetime(curve_df["date"]).dt.date
+    return curve_df[["COB_DATE", *ORDERED_TENORS]]
+
+
+def get_rate_for_dte(rates_df: pd.DataFrame, cob_date, dte: float, fallback_r: float = 0.0428) -> float:
+    if rates_df.empty or dte <= 0:
+        return fallback_r
+
+    row = rates_df.loc[rates_df["COB_DATE"] == cob_date]
+    if row.empty:
+        row = rates_df.iloc[[-1]]
+
+    tenor_years = np.array([FRED_TENOR_YEARS[t] for t in ORDERED_TENORS], dtype="float64")
+    values = row[ORDERED_TENORS].iloc[0].to_numpy(dtype="float64")
+
+    valid_mask = ~np.isnan(values)
+    if not valid_mask.any():
+        return fallback_r
+
+    t_years = dte / 365.0
+    return float(np.interp(t_years, tenor_years[valid_mask], values[valid_mask]))
 
 
 start_str = start_date.isoformat() if hasattr(start_date, "isoformat") else str(start_date)
@@ -202,8 +235,8 @@ try:
     rates_df = fetch_fred_curve(start_str, end_str, interpolate_missing=True)
     st.dataframe(rates_df)
 except requests.RequestException as exc:
-    st.warning(f"Could not fetch Treasury curve from FRED: {exc}")
-    rates_df = pd.DataFrame()
+    st.warning(f"Could not fetch Treasury curve from FRED; using fallback rate. ({exc})")
+    rates_df = pd.DataFrame(columns=["COB_DATE", *ORDERED_TENORS])
 
 
 
