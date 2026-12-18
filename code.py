@@ -339,13 +339,15 @@ surface_base_df = valid_calls[
     & (valid_calls["Moneyness"] <= 1.5)
 ].copy()
 
+surface_base_df["iv"] = surface_base_df["iv"] * 100 & "%"
+
 cob_dates = sorted(surface_base_df["COB_DATE"].dropna().unique())
 
 
 def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> go.Figure:
     plot_df = day_df.dropna(subset=["Moneyness", "DTE", "iv"]).copy()
 
-    # Shared grid bounds across all dates so the axes don't jump during animation
+    # Shared grid bounds across all dates so the axes don't jump
     m_min = max(0.4, float(surface_base_df["Moneyness"].min()))
     m_max = min(1.5, float(surface_base_df["Moneyness"].max()))
     dte_min = float(surface_base_df["DTE"].min())
@@ -371,7 +373,8 @@ def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> g
         .interpolate(axis=0, limit_direction="both")
     )
 
-    z_iv = iv_grid.to_numpy(dtype="float64")
+    # Convert IV to percent for rendering only
+    z_iv_pct = iv_grid.to_numpy(dtype="float64") * 100.0
     x_vals = iv_grid.columns.to_numpy(dtype="float64")
     y_vals = iv_grid.index.to_numpy(dtype="float64")
 
@@ -392,20 +395,19 @@ def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> g
         vol_max = vol_norm.max() if vol_norm.max() > 0 else 1.0
         vol_scaled = vol_norm / vol_max
     else:
-        vol_matrix = np.zeros_like(z_iv)
-        vol_scaled = np.zeros_like(z_iv)
+        vol_matrix = np.zeros_like(z_iv_pct)
+        vol_scaled = np.zeros_like(z_iv_pct)
 
-    z_min_iv = float(np.nanmin(z_iv))
-    z_span_iv = max(float(np.nanmax(z_iv) - z_min_iv), 0.1)
+    z_min_iv = float(np.nanmin(z_iv_pct))
+    z_span_iv = max(float(np.nanmax(z_iv_pct) - z_min_iv), 1.0)
     z_vol_base = z_min_iv - 0.65 * z_span_iv
     z_vol_surface = z_vol_base + 0.35 * z_span_iv * vol_scaled
 
-    # Fixed color bounds across the full date range so contrast stays comparable frame-to-frame
-    all_iv = surface_base_df["iv"].to_numpy(dtype="float64")
-    iv_cmin = float(np.nanpercentile(all_iv, 5))
-    iv_cmax = float(np.nanpercentile(all_iv, 95))
+    all_iv_pct = surface_base_df["iv"].to_numpy(dtype="float64") * 100.0
+    iv_cmin = float(np.nanpercentile(all_iv_pct, 5))
+    iv_cmax = float(np.nanpercentile(all_iv_pct, 95))
     if iv_cmax <= iv_cmin:
-        iv_cmin, iv_cmax = float(np.nanmin(all_iv)), float(np.nanmax(all_iv))
+        iv_cmin, iv_cmax = float(np.nanmin(all_iv_pct)), float(np.nanmax(all_iv_pct))
 
     fig = go.Figure()
 
@@ -432,19 +434,19 @@ def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> g
         go.Surface(
             x=x_vals,
             y=y_vals,
-            z=z_iv,
+            z=z_iv_pct,
             colorscale="Turbo",
             cmin=iv_cmin,
             cmax=iv_cmax,
             opacity=0.95,
-            colorbar=dict(title="IV", x=1.0, len=0.55, y=0.78),
+            colorbar=dict(title="IV (%)", ticksuffix="%", x=1.0, len=0.55, y=0.78),
             contours=dict(
                 z=dict(show=True, usecolormap=False, color="rgba(255,255,255,0.35)", project=dict(z=False))
             ),
             hovertemplate=(
                 "Moneyness: %{x:.3f}<br>"
                 "DTE: %{y:.0f}<br>"
-                "IV: %{z:.3f}<extra></extra>"
+                "IV: %{z:.1f}%<extra></extra>"
             ),
         )
     )
@@ -454,7 +456,8 @@ def build_iv_volume_figure(day_df: pd.DataFrame, cob_date, camera_eye=None) -> g
         scene=dict(
             xaxis_title="Moneyness",
             yaxis_title="DTE",
-            zaxis_title="IV / Volume Layer",
+            zaxis_title="IV (%) / Volume Layer",
+            zaxis=dict(ticksuffix="%"),
             yaxis=dict(autorange="reversed"),
             camera=dict(eye=camera_eye or dict(x=-1.6, y=-1.6, z=0.9)),
         ),
