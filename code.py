@@ -499,4 +499,4 @@ if len(cob_dates) > 0:
 st.subheader("Underlying data for chart:")
 st.dataframe(final_df)
 
-st.write("Notes: Created by Joseph Saalman. Implied Volatility is derived using Black Scholes equation. Only shows call data working on inputting put data as well. Link another project on efficient frontier and VaR calc: https://var-calc-dmxrycef64ncxjn5ufrqct.streamlit.app/")
+st.write("Notes: Created by Joseph Saalman. Implied Volatility is derived using Black Scholes equation. Only shows call data working on inputting put data as well. Link to another project on efficient frontier and VaR calc: https://var-calc-dmxrycef64ncxjn5ufrqct.streamlit.app/")
