@@ -49,7 +49,7 @@ price_df['COB_DATE'] = pd.to_datetime(price_df['created']).dt.date
 
 # Create a lookup Series mapping COB_DATE -> Close price
 # (drop_duplicates ensures .map() won't fail if a date appears twice)
-price_lookup = price_df.drop_duplicates('COB_DATE').set_index('COB_DATE')['Close']
+price_lookup = price_df.drop_duplicates('COB_DATE').set_index('COB_DATE')['close']
 
 # Map the closing price onto call_df
 call_df['Underlying_Close'] = call_df['COB_DATE'].map(price_lookup)
