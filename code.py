@@ -314,3 +314,7 @@ for row in valid_calls[cols].itertuples():
 
 st.dataframe(valid_calls)
 
+final_df = valid_calls[valid_calls['iv'].notna()].copy()
+
+st.dataframe(final_df)
+
