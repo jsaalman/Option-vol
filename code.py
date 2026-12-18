@@ -289,6 +289,28 @@ valid_calls["r"] = valid_calls["r"].fillna(0.0428)
 
 valid_calls["T"] = valid_calls['DTE']/365
 
+valid_calls['start_vol'] = 0.5
+
+valid_calls['iv'] = 0
+
+
+valid_calls["iv"] = np.nan
+
+cols = ["Underlying_Close", "strike", "r", "T", "start_vol", "mid"]
+for row in valid_calls[cols].itertuples():
+    try:
+        iv = BI_IV(
+            row.Underlying_Close,
+            row.strike,
+            row.r,
+            row.T,
+            row.start_vol,
+            row.mid,
+        )
+    except (ValueError, ZeroDivisionError, OverflowError):
+        iv = np.nan
+    valid_calls.at[row.Index, "iv"] = iv
+
+
 st.dataframe(valid_calls)
 
-#for row in valid_calls[['Underlying_Close','strike',
