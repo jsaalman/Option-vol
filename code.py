@@ -12,6 +12,7 @@ import requests
 
 st.title("Implied Volatility and Option Trading Volume Graph: ")
 st.subheader("Input ticker and date range to see Implied Volatility across Moneyness and DTE for a given day.")
+st.write("Calculation can take a while for long date ranges. Graph generally works better for larger names due to sparse trading voluming for smaller companies.")
 
 def get_client():
     return ThetaClient(
