@@ -287,6 +287,8 @@ else:
 # Optional fallback if any COB_DATE was missing from FRED (e.g., holiday/weekend)
 valid_calls["r"] = valid_calls["r"].fillna(0.0428)
 
+valid_calls["T"] = valid_calls['DTE']/365
+
 st.dataframe(valid_calls)
 
 #for row in valid_calls[['Underlying_Close','strike',
